@@ -123,7 +123,8 @@ input.ck{position:absolute;opacity:0;width:44px;height:44px;margin:0;right:3px;t
 .djl .dj{padding:14px 0;border-top:1px solid var(--line)} .big{justify-content:center;background:var(--btn)}
 .head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px} .head h1{white-space:nowrap} .duo{display:flex;flex-direction:column;gap:18px}
 #lmap{flex:1 0 420px;border-radius:24px;overflow:hidden;background:var(--bg);z-index:0}
-#lmap .leaflet-popup-content{font-family:inherit;font-size:16px;line-height:1.5;margin:14px 16px} #lmap .leaflet-popup-content b{font-size:17px} #lmap .leaflet-popup-content a{color:var(--blue);font-weight:700}
+#lmap:has(.leaflet-popup) .leaflet-control-zoom{display:none} /* 설명이 떠 있는 동안 단지 이름을 가리지 않게 */
+#lmap .leaflet-popup-content{font-family:inherit;font-size:16px;line-height:1.5;margin:14px 32px 14px 16px} #lmap .leaflet-popup-content b{font-size:17px} #lmap .leaflet-popup-content a{color:var(--blue);font-weight:700}
 .legend{display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--sub);font-size:16px} .legend i{display:inline-block;width:12px;height:12px;border-radius:6px;margin-right:6px}
 
 /* 신청 방법, 앞으로 나올 공고 */
@@ -488,8 +489,8 @@ async function drawMap(){
   try{await lib;}catch{lib=null; el.style.padding='20px'; el.textContent='지도를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.'; return;}
   if($('lmap')!==el) return;
   map=L.map(el); L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; OpenStreetMap'}).addTo(map); dots=PTS;
-  for(const p of PTS) L.circleMarker([p.lat,p.lng],{radius:7+Math.min(p.out,20)*.5,color:'#fff',weight:1.5,fillColor:p.color,fillOpacity:.9}).bindPopup(`<b>${esc(p.name)}</b><br>${[p.gu,p.type,p.inst].map(esc).join(', ')}<br>${p.desc?esc(p.desc)+'<br>':''}${p.d.x?.n.type===p.type?price(p.d)+'<br>':p.r?cost(p.r)+'<br>':''}${p.wait?`대기 ${p.wait}명, `:''}${p.out?`최근 1년 빈집 ${p.out}곳, `:''}모두 ${p.households}세대${p.noticeUrl?`<br><a href="${esc(p.noticeUrl)}" target="_blank" rel="noopener">${esc(p.noticeTitle)}</a>`:''}<br><a href="${esc(p.siteUrl)}" target="_blank" rel="noopener">${esc(p.inst.slice(0,2))} 홈페이지</a>, ${nv(p.addr)}`,{maxWidth:300}).addTo(map);
-  const pins=PINS.map(q=>({q,m:L.circleMarker([q.lat,q.lng],{radius:9,color:'#fff',weight:3,fillColor:'#d6332a',fillOpacity:1}).bindPopup(`<b>${q.title}</b><br>${q.addr}<br><a href="${q.url}" target="_blank" rel="noopener">공고문</a>, ${nv(q.addr)}`,{maxWidth:300}).addTo(map)}));
+  for(const p of PTS) L.circleMarker([p.lat,p.lng],{radius:7+Math.min(p.out,20)*.5,color:'#fff',weight:1.5,fillColor:p.color,fillOpacity:.9}).bindPopup(`<b>${esc(p.name)}</b><br>${[p.gu,p.type,p.inst].map(esc).join(', ')}<br>${p.desc?esc(p.desc)+'<br>':''}${p.d.x?.n.type===p.type?price(p.d)+'<br>':p.r?cost(p.r)+'<br>':''}${p.wait?`대기 ${p.wait}명, `:''}${p.out?`최근 1년 빈집 ${p.out}곳, `:''}모두 ${p.households}세대${p.noticeUrl?`<br><a href="${esc(p.noticeUrl)}" target="_blank" rel="noopener">${esc(p.noticeTitle)}</a>`:''}<br><a href="${esc(p.siteUrl)}" target="_blank" rel="noopener">${esc(p.inst.slice(0,2))} 홈페이지</a>, ${nv(p.addr)}`,{maxWidth:Math.min(300,el.clientWidth-58)}).addTo(map);
+  const pins=PINS.map(q=>({q,m:L.circleMarker([q.lat,q.lng],{radius:9,color:'#fff',weight:3,fillColor:'#d6332a',fillOpacity:1}).bindPopup(`<b>${q.title}</b><br>${q.addr}<br><a href="${q.url}" target="_blank" rel="noopener">공고문</a>, ${nv(q.addr)}`,{maxWidth:Math.min(300,el.clientWidth-58)}).addTo(map)}));
   const own=pins.filter(x=>x.q.id===id).map(x=>x.m); fit(own.length?own.map(m=>m.getLatLng()):null);
 }
 function fit(at){if(!map) return; const l=at||PTS.filter(p=>!gu||p.gu===gu).map(p=>[p.lat,p.lng]); if(l.length) map.fitBounds(L.latLngBounds(l).pad(.12),{maxZoom:15}); else map.setView([37.55,126.95],11);}
