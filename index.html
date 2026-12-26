@@ -45,7 +45,9 @@ main{flex:1 0 auto;padding:8px 20px 28px;display:flex;flex-direction:column;gap:
 main>.btn{flex:none} .btn.gray{background:var(--btn);color:var(--ink)} .btn.soft{background:var(--soft);color:var(--blue)}
 .btn.wait{background:var(--btn);color:var(--sub);cursor:default} .dock .btn.main{flex:1.5 1 180px}
 .link{display:inline-flex;align-items:center;gap:2px;min-height:48px;min-width:44px;color:var(--blue);font-size:17px;font-weight:700;white-space:nowrap} .link.quiet{color:var(--sub);font-weight:600}
-.links{display:flex;flex-wrap:wrap;gap:0 20px}
+.links{display:flex;flex-wrap:wrap;gap:0 20px} .btn.one{flex:none;width:100%}
+dialog{margin:auto;width:min(360px,calc(100vw - 40px));border:0;border-radius:24px;padding:24px 20px 20px;color:var(--ink);background:#fff} dialog::backdrop{background:rgba(16,24,32,.5)} dialog form{display:flex;flex-direction:column;gap:12px} dialog form>div{display:flex;gap:8px}
+#pin-i{width:100%;min-height:64px;border:2px solid var(--line);border-radius:16px;font:700 30px/1 inherit;font-family:inherit;letter-spacing:.3em;text-align:center;color:inherit} #pin-no{color:var(--red);font-weight:700} #pin-no:empty{display:none}
 .choice{display:flex;flex-direction:column;gap:10px}
 .choice>*{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:64px;padding:8px 16px 8px 20px;border-radius:18px;background:var(--btn);font-size:19px;font-weight:700;text-align:left}
 .choice svg,.card svg.r,.row svg.r{color:#6b7684}
@@ -162,6 +164,7 @@ input.ck{position:absolute;opacity:0;width:44px;height:44px;margin:0;right:3px;t
 <nav class="nav" id="nav" aria-label="메뉴"></nav>
 <div id="app"><main><h1>임대주택 알림</h1><ul><li><a href="https://www.i-sh.co.kr/main/lay2/program/S1T294C297/www/brd/m_247/view.do?seq=315155&amp;multi_itm_seq=2" target="_blank">제52차 장기전세주택 입주자 모집공고(2026.12.21. 공고)</a></li><li><a href="https://www.i-sh.co.kr/main/lay2/program/S1T294C297/www/brd/m_247/view.do?seq=315316&amp;multi_itm_seq=2" target="_blank">2026년 3차 행복주택 입주자 모집공고(2026.12.23. 공고)</a></li></ul></main></div>
 <p class="say" id="say" role="status"></p>
+<dialog id="pin" aria-labelledby="pin-t"><form method="dialog"><h2 id="pin-t">가족 번호 6자리</h2><p class="sub">이 휴대폰에서 처음 한 번만 넣어요</p><input id="pin-i" inputmode="numeric" pattern="\d{6}" maxlength="6" autocomplete="off" required aria-labelledby="pin-t" aria-describedby="pin-no"><p id="pin-no" role="alert"></p><div><button class="btn gray tap" formnovalidate value="">닫기</button><button class="btn tap" value="ok">확인</button></div></form></dialog>
 <template id="t-fails"></template>
 <template id="t-cal"><div class="tm"><b>2월</b><ul><li>SH 일반 매입임대 입주대기자 모집<small>동 주민센터 방문 접수, 받는 구는 공고마다 달라요</small></li><li>SH 장기미임대 매입임대 (오래 비어 있던 집)<small>SH 인터넷청약</small></li></ul></div><div class="tm"><b>3월</b><ul><li>SH 장기전세 (수시, 연 3~4회)<small>SH 인터넷청약, 청약통장 필요</small></li></ul></div><div class="tm"><b>5월</b><ul><li>LH 기존주택 전세임대 (서울)<small>살 집을 직접 구하면 LH가 전세 계약을 맺어 다시 빌려주는 방식</small></li></ul></div><div class="tm"><b>수시</b><ul><li>SH 50년임대 예비입주자 모집 (비정기)<small>대기자가 줄면 공고가 나와요</small></li></ul></div></template>
 <script type="module">
@@ -179,6 +182,8 @@ const read=()=>{ // 다른 창에서 누른 것까지 읽는다. 바뀐 것이 �
   }catch{}
   return false;
 };
+const BOX='https://hm-map-box.hm-map-k7v2.workers.dev/', PIN='rent-pin';
+let pin='', busy='', oops=false; try{pin=localStorage.getItem(PIN)||'';}catch{}
 const save=()=>{try{const t=JSON.stringify(box); localStorage.setItem(KEY,t); was=t;}catch{kept=false;}};
 read();
 
@@ -243,6 +248,30 @@ function asking(n){ // 지금 물어볼 것
   if(s.screen==='yes') return t>T(A.mail[1])?'sent':'';
   return t>=T(A.screen)?'screen':'';
 }
+
+// ---- PC에 전하기. 접수함에 적어 두면 PC가 15분마다 읽어 요약하거나 알림을 바꾼다
+const fresh=t=>!!t&&Date.now()-t<36e5; // 한 시간이 지나도 소식이 없으면 다시 누를 수 있게 한다
+const asked=n=>!n.short&&fresh(st(n).ask);
+const untold=n=>{const s=st(n); return !!s.applied&&!s.told&&!n.applied&&n.tag!=='kept'&&!ended(s);}; // 신청했다고 눌렀지만 알림은 아직 모르는 공고
+async function post(req){
+  if(!pin) return 403;
+  try{return (await fetch(BOX,{method:'POST',body:JSON.stringify({pin,req}),signal:AbortSignal.timeout?.(15000)})).status;}catch{return 0;}
+}
+const askPin=wrong=>new Promise(ok=>{ // 누구나 볼 수 있는 페이지라 가족 번호를 휴대폰마다 처음 한 번 묻는다
+  const d=$('pin'), i=$('pin-i'); $('pin-no').textContent=wrong?'번호가 달라요':''; i.value=''; d.returnValue=''; d.onclose=()=>ok(d.returnValue==='ok'?i.value:''); d.showModal(); i.focus();
+});
+async function tell(n,req){ // 전했으면 true
+  if(busy) return false;
+  busy=n.id; oops=false; draw();
+  const old=pin; let r=await post(`${req} ${n.id}`), wrong=!!pin;
+  while(r===403){pin=await askPin(wrong); if(!pin) break; wrong=true; r=await post(`${req} ${n.id}`);}
+  if(r===204) try{localStorage.setItem(PIN,pin);}catch{} else{pin=old; oops=r!==403;}
+  busy=''; if(r!==204) draw();
+  return r===204;
+}
+const sumBox=(n,over)=>n.short?`<details class="more-d" id="sum"><summary>공고문 요약 보기${ic('down',24,2.2)}</summary><div class="in"><div class="sumtx">${esc(n.long||n.short)}</div><p class="sub">자동으로 줄인 내용이에요. 신청 전에 공고문을 한 번 더 보세요.</p></div></details>`
+  :over?'':asked(n)?`<div class="flat" role="status">${im('doc')}<span>공고문을 요약하고 있어요<span class="sub">보통 15분, 끝나면 알림이 와요</span></span></div>`:busy===n.id?'<p class="btn wait one">보내는 중</p>':btn('ask:1',ic('doc')+'공고문 요약 요청','btn soft one');
+const bellBox=n=>untold(n)?`<div class="flat">${im('bell')}<span>접수 알림이 아직 켜져 있어요<span class="sub">끄면 발표일을 알려 드려요</span></span></div>${busy===n.id?'<p class="btn wait one">보내는 중</p>':btn('told:1','접수 알림 끄기','btn soft one')}`:'';
 
 // ---- 공고마다 지금 할 일. h 할 일, c 그림 위 날짜, d 기준 날, b 단추, s 열 화면, w 급한 순서(0 지금, 1 곧, 2 확인, 3 기다림, 9 끝)
 function todo(n){
@@ -365,13 +394,12 @@ const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${Str
 // ---- 공고 하나
 const V={
   info(n,s){
-    const p=look(n), ap=applied(n,s), doc=(c,t='공고문 보기')=>ext(n.url,t,'btn '+c), ask='휴대폰 알림의 "요약\u00a0요청"을 누르면 확인해 드려요.';
+    const p=look(n), ap=applied(n,s), doc=(c,t='공고문 보기')=>ext(n.url,t,'btn '+c);
     const go=!home(n,s)&&n.homes.length?'pick':p.open?'go':'prep', prepare=p.open?'신청하러 가기':'신청 준비하기';
-    const said=p.over&&!n.v?'':n.v==='조건부'?note('user','조건 확인 필요',esc(n.why)):n.v==='불가'?note('user','신청할 수 없어요',esc(n.why),'calm'):n.guide?'':n.v==='가능'?(n.none?note('pin','관심 지역 단지가 없어요','신청은 할 수 있어요.','calm'):note('check','신청할 수 있어요',esc(n.why),'calm')):n.who?note('user','대상 확인 필요',`${esc(n.who)}<br>${ask}`):note('user','아직 확인 전이에요',ask,'calm');
+    const said=p.over&&!n.v?'':n.v==='조건부'?note('user','조건 확인 필요',esc(n.why)):n.v==='불가'?note('user','신청할 수 없어요',esc(n.why),'calm'):n.guide?'':n.v==='가능'?(n.none?note('pin','관심 지역 단지가 없어요','신청은 할 수 있어요.','calm'):note('check','신청할 수 있어요',esc(n.why),'calm')):n.who?note('user','대상 확인 필요',esc(n.who)):'';
     const buttons=ap||p.over||s.missed?[doc('')]:n.v==='불가'?[doc('main')]:[doc('gray','공고문'),unsure(n)?'<p class="btn wait main">순위를 골라 주세요</p>':btn('go:1',prepare,'btn main',go)];
     return `<div class="detail">${pcback('#','공고')}${im(kind(n),'hero',to('#',ic('left',26,2.3),'rb','data-back aria-label="처음으로"'))}<section class="sheet">${top(esc(n.name),n.where?spot(n.where):[n.src,n.posted&&`${md(n.posted)} 공고`].filter(Boolean).join(', '))}
-      ${n.changed?warn('공고가 고쳐졌어요. 날짜와 단지를 공고문에서 다시 보세요.'):''}${said}${whenBox(n,p)}<div>${n.pins?to('#map='+encodeURIComponent(n.id),ic('pin')+'지도에서 위치 보기','line tel'):''}<a class="line tel" href="tel:${TEL[n.src]}">${ic('phone')}${n.src} ${TEL[n.src]}</a></div>
-      ${n.short?`<details class="more-d" id="sum"><summary>공고문 요약 보기${ic('down',24,2.2)}</summary><div class="in"><div class="sumtx">${esc(n.long||n.short)}</div><p class="sub">자동으로 줄인 내용이에요. 신청 전에 공고문을 한 번 더 보세요.</p></div></details>`:''}
+      ${n.changed?warn('공고가 고쳐졌어요. 날짜와 단지를 공고문에서 다시 보세요.'):''}${said}${sumBox(n,p.over)}${whenBox(n,p)}<div>${n.pins?to('#map='+encodeURIComponent(n.id),ic('pin')+'지도에서 위치 보기','line tel'):''}<a class="line tel" href="tel:${TEL[n.src]}">${ic('phone')}${n.src} ${TEL[n.src]}</a></div>
       ${ap||s.missed||p.over?'':`<div class="links">${p.all.some(w=>now()>=T(w.a))?btn('applied:old','이미 신청했어요','link','done'):''}${n.v==='불가'&&!unsure(n)?btn('go:1','그래도 신청할게요','link quiet',go):''}${s.no?btn('no:','다시 보기','link'):btn('no:1','관심 없어요','link quiet')}</div>`}${wide.matches?dock(...buttons):''}</section></div>${wide.matches?'':dock(...buttons)}`;
   },
   pick(n,s){
@@ -392,7 +420,7 @@ const V={
   },
   done(n,s){
     const A=n.after, x=n.steps[0], p=look(n);
-    return moment('env',null,'','신청을 마쳤어요',A?`${md(A.screen)}에 서류심사 발표`:x?`${md(x[1])} ${esc(x[0])}`:'발표일은 공고문에서 보세요',`${mine(n,esc(n.name))}${p.open&&s.at?`<p class="sub">고치려면 ${near(p.open.b)}${p.open.bh?' '+hr(p.open.b):''} 전에 ${n.src}에서 취소하고 다시 신청하세요.</p>`:''}${n.applied?'':`<div class="flat">${im('bell')}<span>휴대폰 알림에서도 "신청\u00a0완료"를 눌러 주세요<span class="sub">접수 알림이 멈추고 발표일을 알려 드려요</span></span></div>`}`,to(url(n),'다음 일정 보기'));
+    return moment('env',null,'','신청을 마쳤어요',A?`${md(A.screen)}에 서류심사 발표`:x?`${md(x[1])} ${esc(x[0])}`:'발표일은 공고문에서 보세요',`${mine(n,esc(n.name))}${p.open&&s.at?`<p class="sub">고치려면 ${near(p.open.b)}${p.open.bh?' '+hr(p.open.b):''} 전에 ${n.src}에서 취소하고 다시 신청하세요.</p>`:''}${untold(n)?bellBox(n):n.tag==='kept'?'':`<div class="flat">${im('bell')}<span>발표일이 되면 알려 드려요</span></div>`}`,to(url(n),'다음 일정 보기'));
   },
   mine(n,s){
     const A=n.after, h=home(n,s), x=todo(n), k=s.sent?3:s.screen==='yes'?2:1;
@@ -404,7 +432,7 @@ const V={
     const buttons=act||(A?'':ext(n.url,'공고문 보기','btn gray'));
     return `<div class="detail">${pcback('#','내 신청')}${im(imOf(n),'hero',to('#',ic('left',26,2.3),'rb','data-back aria-label="처음으로"'))}<section class="sheet">${top(title,esc([h&&h[0],n.name].filter(Boolean).join(', ')))}${n.changed?warn('공고가 고쳐졌어요. 날짜를 공고문에서 다시 보세요.'):''}
       ${A||n.steps.length?`<ol class="tl">${rows.map(([a,b,c,z])=>{const t=`<b>${esc(a)}</b>${b?`<span>${z==='now'&&!c&&b.length>10&&left(b)===0?`오늘 ${hr(b)}`:span(b,c||b)}</span>`:''}`; return `<li class="${z}"${z==='now'?' aria-current="step"':''}><span class="d"><i>${z==='done'?ic('check',20,3):''}</i></span>${z==='now'&&x.s?to(url(n,x.s),`<span>${t}</span>${ic('right',24,2.2)}`,'x'):`<span class="x">${t}</span>`}</li>`;}).join('')}</ol>`:x.w<1?'':'<p>발표일과 서류 내는 날은 공고문에서 보세요.</p>'}
-      ${s.sent===true?warn('SH가 자료를 더 달라고 하면 기한 안에 내세요'):''}${n.news.length?`<section class="sec"><h2>새로 올라온 글</h2><div class="choice">${n.news.map(([a,u])=>ext(u,esc(a)+ic('right',24,2.2),'')).join('')}</div></section>`:''}
+      ${bellBox(n)}${s.sent===true?warn('SH가 자료를 더 달라고 하면 기한 안에 내세요'):''}${n.news.length?`<section class="sec"><h2>새로 올라온 글</h2><div class="choice">${n.news.map(([a,u])=>ext(u,esc(a)+ic('right',24,2.2),'')).join('')}</div></section>`:''}
       <a class="flat tap" href="tel:${TEL[n.src]}"><span class="blue">${ic('phone')}</span><span>이사하거나 번호가 바뀌면 전화</span></a><div class="links">${n.homes.length?to(url(n,'pick'),h?'단지 바꾸기':'단지 고르기','link'):''}${A?ext(n.url,'공고문 보기','link'):''}${undo}${!A&&look(n).over?btn('done:1','이 공고 그만 보기','link quiet'):''}</div>${wide.matches&&buttons?dock(buttons):''}</section></div>${!wide.matches&&buttons?dock(buttons):''}`;
   },
   ask(n){
@@ -513,6 +541,7 @@ function draw(){
   app.innerHTML=n?V[R.k](n,st(n)):R.map?viewMap():R.tab==='danji'?viewDanji():R.tab==='how'?viewHow():viewHome();
   $('nav').innerHTML=`<div><strong>임대주택 알림</strong>${TABS.map(([k,h,s])=>`<a class="tab tap ${k===R.tab?'on':''}" href="#${h}">${s}</a>`).join('')}${call(n?n.src:'SH',true)}</div>`;
   if(!kept) app.querySelector('main,.sheet')?.insertAdjacentHTML('afterbegin',warn('이 창에서는 표시가 남지 않아요. 다른 브라우저로 열어 주세요.'));
+  if(oops) app.querySelector('main,.sheet')?.insertAdjacentHTML('afterbegin',warn('보내지 못했어요. 잠시 뒤 다시 눌러 주세요.'));
   for(const id of opens) if(id&&$(id)) $(id).open=true;
   if(R.map) drawMap();
   if(moved){const e=app.querySelector('h1'); if(e){e.tabIndex=-1; e.focus({preventScroll:true});} moved=false; hold=performance.now()+400;}
@@ -522,6 +551,11 @@ const move=h=>{if(h===location.hash||!h&&!location.hash){moved=true; draw(); scr
 const tick=()=>{if(!document.hidden&&!R.map&&seen!==stamp()){draw(); hold=performance.now()+1000;}}; // 저절로 바뀐 직후에는 잠깐 누름을 막는다
 const slot=()=>{const d=new Date(Date.now()-15*6e4); return d.toDateString()+(d.getHours()>=20);}, BORN=slot(); // 페이지는 자정과 저녁 8시에 새로 올라온다
 const wake=()=>{if(document.hidden) return; if(slot()!==BORN&&navigator.onLine) location.reload(); else if(read()&&!R.map) draw(); else tick();};
+const newer=async()=>{ // 요약이나 알림 바꾸기를 기다리는 동안 PC가 새 페이지를 올렸는지 본다
+  if(document.hidden||busy||!NS.some(n=>asked(n)||!n.applied&&st(n).applied&&fresh(st(n).told))) return;
+  try{const t=(await fetch('./?'+Date.now(),{method:'HEAD',cache:'no-store'})).headers.get('last-modified'); if(t&&Date.parse(t)>Date.parse(document.lastModified)+2000) location.reload();}catch{}
+};
+setInterval(newer,60000); document.addEventListener('visibilitychange',newer);
 addEventListener('storage',()=>{if(read()&&!R.map) draw();});
 document.addEventListener('visibilitychange',wake); addEventListener('pageshow',wake); setInterval(tick,30000);
 wide.addEventListener('change',()=>draw());
@@ -544,9 +578,15 @@ document.addEventListener('click',e=>{
   if(b.dataset.gu!==undefined){gu=b.dataset.gu; if(R.map){app.querySelectorAll('[data-gu]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.gu===gu)); fit();} else draw(); app.querySelector(`[data-gu="${gu}"]`)?.focus({preventScroll:true}); return;}
   if(b.dataset.way!==undefined){way=+b.dataset.way; draw(); app.querySelector(`[data-way="${way}"]`)?.focus({preventScroll:true}); return;}
   const [act,v]=(b.dataset.act||'').split(':'); if(!act||!n) return;
+  if(busy) return;
+  oops=false;
+  if(act==='ask') return tell(n,'ask').then(ok=>{if(ok){set(n,{ask:Date.now()}); draw();}});
+  if(act==='told') return tell(n,'applied').then(ok=>{if(ok){set(n,{told:Date.now()}); draw();}});
+  if(act==='applied'&&!v&&(n.applied||st(n).told)) return tell(n,'cancel').then(ok=>{if(ok){set(n,{applied:false,told:0,go:true}); move(url(n));}}); // 못 전하면 접수 알림이 꺼진 채 남으므로 표시도 그대로 둔다
   const p=look(n), open=p.open||!p.my.length&&!p.over; // 접수가 끝난 뒤에 답하면 신청한 날짜는 비워 둔다
   set(n,act==='applied'?v?{applied:true,go:true,missed:false,no:false,at:v!=='old'&&open?iso(now()):''}:{applied:false,go:true}:act==='rank'?{rank:v,go:true,missed:false,no:false}:act==='win'?{win:v,late:!!v&&!!n.after&&now()>=T(n.after.sign[1])}:act==='missed'?{missed:!!v,no:false}:act==='go'?{go:true,no:false}:act==='sent'?{sent:v==='no'?'no':!!v}:act==='no'?{no:!!v}:act==='done'?{done:!!v}:{[act]:v});
   if(act==='go'&&trail[trail.length-2]!==url(n,b.dataset.to)) location.hash=url(n,b.dataset.to); else move(act==='no'&&v?'':url(n,b.dataset.to));
+  if(act==='applied'&&v&&untold(n)) tell(n,'applied').then(ok=>{if(ok){set(n,{told:Date.now()}); draw();}});
 });
 app.addEventListener('change',e=>{
   const i=e.target, n=R.k&&items().find(n=>n.id===R.n); if(!n) return;
